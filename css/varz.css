@@ -98,7 +98,8 @@ dl{
 
 pre{
 	padding: .5rem;
-	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 pre,
