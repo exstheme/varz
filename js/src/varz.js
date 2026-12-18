@@ -1,4 +1,4 @@
-/*! VARZ.js 1.4.2 | MIT | https://varz.dev */
+/*! VARZ.js 1.4.3 | MIT | https://varz.dev */
 'use strict';
 /**
  * VARZ.js - the .vz class from data attributes, no other JavaScript needed.
@@ -37,7 +37,7 @@
  */
 var varz = varz ? varz : {};
 
-varz.version = '1.4.2';
+varz.version = '1.4.3';
 
 /** the active class */
 varz.className = varz.className || 'vz';
@@ -87,6 +87,40 @@ varz.util = varz.util
 						return el.getAttribute('tabindex') !== '-1' && (el.offsetWidth || el.offsetHeight || el.getClientRects().length);
 					}
 				);
+			},
+
+			/**
+			 * Focus el without moving the page when it sits in a fixed / sticky box (a header's search): the browser
+			 * would scroll to the box's place in the document. Only scrollers inside that box move to show el.
+			 */
+			focus: function (el) {
+				var box = null;
+				var scrollers = [];
+				var inside = [];
+				for (var p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+					var css = window.getComputedStyle(p);
+					if (p !== el && /auto|scroll/.test(css.overflowY) && p.scrollHeight > p.clientHeight) {
+						scrollers.push(p);
+					}
+					if (/fixed|sticky/.test(css.position)) {
+						box = p;
+						inside = scrollers.slice();
+					}
+				}
+				if (!box) {
+					el.focus();
+					return;
+				}
+				el.focus({ preventScroll: true });
+				inside.forEach(function (s) {
+					var r = el.getBoundingClientRect();
+					var b = s.getBoundingClientRect();
+					if (r.top < b.top) {
+						s.scrollTop -= b.top - r.top;
+					} else if (r.bottom > b.bottom) {
+						s.scrollTop += r.bottom - b.bottom;
+					}
+				});
 			},
 
 			/** "%1$s of %2$s" (numbered) or "%s" (in order) with the arguments */
@@ -493,7 +527,7 @@ varz.activator = varz.activator
 				// it closed with the focus on something inside that is hidden now (a dropdown's link): back to the opener
 				var focused = document.activeElement;
 				if (!active && opener && opener.focus && focused !== opener && el.contains(focused) && !varz.util.shown(focused)) {
-					opener.focus();
+					varz.util.focus(opener);
 				}
 
 				if (!el.hasAttribute('data-vz-focus') && !el.hasAttribute('data-vz-trap') && !el.hasAttribute('data-vz-lock')) {
@@ -528,7 +562,7 @@ varz.activator = varz.activator
 								})[0] || items[0];
 						}
 						if (target) {
-							target.focus();
+							varz.util.focus(target);
 						}
 						// until the target has it - focus already inside is not enough when the trigger itself is
 						// inside the element (a burger in the menu wrapper it opens)
@@ -539,7 +573,7 @@ varz.activator = varz.activator
 					};
 					window.requestAnimationFrame(focusIn);
 				} else if (opener && opener.focus && (el.contains(document.activeElement) || document.activeElement === document.body)) {
-					opener.focus();
+					varz.util.focus(opener);
 				}
 			},
 
@@ -658,10 +692,10 @@ varz.activator = varz.activator
 					var outside = !box.contains(document.activeElement);
 					if (e.shiftKey && (outside || document.activeElement === first)) {
 						e.preventDefault();
-						last.focus();
+						varz.util.focus(last);
 					} else if (!e.shiftKey && (outside || document.activeElement === last)) {
 						e.preventDefault();
-						first.focus();
+						varz.util.focus(first);
 					}
 				});
 			},
@@ -916,7 +950,7 @@ varz.keys = varz.keys
 						n = move === 'first' ? 0 : move === 'last' ? items.length - 1 : (i + move + items.length) % items.length;
 					}
 					e.preventDefault();
-					items[n].focus();
+					varz.util.focus(items[n]);
 					if (group.getAttribute('role') === 'tablist' && items[n].getAttribute('aria-selected') !== 'true') {
 						items[n].click();
 					}
